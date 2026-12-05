@@ -264,12 +264,23 @@ async def parse_gamsgo_page(
 
             is_shared = "compartid" in plan_lower or "shared" in plan_lower
             is_private = (
-                "privad" in plan_lower
-                or "private" in plan_lower
-                or "acceso completo" in plan_lower
-                or "full access" in plan_lower
-                or "individual" in plan_lower
-                or "exclusiv" in plan_lower
+                not is_shared
+                and (
+                    "privad" in plan_lower
+                    or "private" in plan_lower
+                    or "acceso completo" in plan_lower
+                    or "full access" in plan_lower
+                    or "individual" in plan_lower
+                    or "exclusiv" in plan_lower
+                    or "dispositivo" in plan_lower
+                    or "device" in plan_lower
+                    or "key" in plan_lower
+                    or "clave" in plan_lower
+                    or "código" in plan_lower
+                    or "licencia" in plan_lower
+                    or "personal" in plan_lower
+                    or "1 perfil" in plan_lower
+                )
             )
 
             offer = {
@@ -366,10 +377,20 @@ async def parse_gamsgo_page(
 
             is_shared = "compartid" in combined_lower or "shared" in combined_lower
             is_private = (
-                "privad" in combined_lower
-                or "private" in combined_lower
-                or "acceso completo" in combined_lower
-                or "full access" in combined_lower
+                not is_shared
+                and (
+                    "privad" in combined_lower
+                    or "private" in combined_lower
+                    or "acceso completo" in combined_lower
+                    or "full access" in combined_lower
+                    or "individual" in combined_lower
+                    or "dispositivo" in combined_lower
+                    or "device" in combined_lower
+                    or "key" in combined_lower
+                    or "clave" in combined_lower
+                    or "licencia" in combined_lower
+                    or "personal" in combined_lower
+                )
             )
 
             offer = {
@@ -408,7 +429,9 @@ async def parse_gamsgo_page(
             unique_offers.append(off)
 
     best_marketplace = unique_offers[0] if unique_offers else None
-    best_private = private_sellers[0] if private_sellers else None
+    best_private = private_sellers[0] if private_sellers else (
+        best_marketplace if best_marketplace and best_marketplace.get("account_type") != "Cuenta Compartida" else None
+    )
     best_shared = shared_sellers[0] if shared_sellers else None
     is_marketplace_only = "/accounts/" in url or "/marketplace/" in url
 
