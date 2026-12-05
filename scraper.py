@@ -521,9 +521,45 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
 
                 html = await asyncio.to_thread(_fetch_html)
                 await page.set_content(html, wait_until="domcontentloaded")
-                return await parse_gamsgo_page(
+                res = await parse_gamsgo_page(
                     page, service, min_warranty_days, url_override=target_url
                 )
+                m_url = service.get("marketplace_url") or (
+                    target_url.replace("/details/", "/accounts/")
+                    if "/details/" in target_url
+                    else None
+                )
+                if m_url and not res.get("all_offers"):
+                    if zenrows_key:
+                        m_api_url = (
+                            f"https://api.zenrows.com/v1/?apikey={zenrows_key}"
+                            f"&url={quote(m_url, safe='')}&js_render=true&antibot=true&wait=3500"
+                        )
+                    else:
+                        m_api_url = (
+                            f"https://api.scraperapi.com/?api_key={scraperapi_key}"
+                            f"&url={quote(m_url, safe='')}&render=true"
+                        )
+                    def _fetch_m_html() -> str:
+                        req = Request(m_api_url, headers={"User-Agent": "Mozilla/5.0"})
+                        with urlopen(req, timeout=45) as resp:
+                            return resp.read().decode("utf-8", errors="ignore")
+                    try:
+                        m_html = await asyncio.to_thread(_fetch_m_html)
+                        await page.set_content(m_html, wait_until="domcontentloaded")
+                        m_res = await parse_gamsgo_page(
+                            page, service, min_warranty_days, url_override=m_url
+                        )
+                        if m_res.get("all_offers"):
+                            res["best_marketplace"] = m_res["best_marketplace"]
+                            res["best_private"] = m_res["best_private"]
+                            res["best_shared"] = m_res["best_shared"]
+                            res["all_offers"] = m_res["all_offers"]
+                            res["marketplace_status"] = m_res["marketplace_status"]
+                            res["rejected_short_warranty_count"] = m_res["rejected_short_warranty_count"]
+                    except Exception:
+                        pass
+                return res
 
             await page.goto(service["url"], wait_until="domcontentloaded", timeout=30000)
             await page.wait_for_timeout(3500)
