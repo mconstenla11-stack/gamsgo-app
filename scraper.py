@@ -438,12 +438,29 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
     if os.getenv("DEMO_MODE", "false").lower() == "true":
         return _demo_response(service, min_warranty_days)
 
+    proxy_url = os.getenv("PROXY_URL", "").strip()
+    launch_kwargs: Dict[str, Any] = {}
+    if proxy_url:
+        from urllib.parse import urlparse
+        parsed_proxy = urlparse(proxy_url)
+        proxy_cfg: Dict[str, str] = {
+            "server": f"{parsed_proxy.scheme}://{parsed_proxy.hostname}:{parsed_proxy.port}"
+            if parsed_proxy.hostname and parsed_proxy.port
+            else proxy_url
+        }
+        if parsed_proxy.username:
+            proxy_cfg["username"] = parsed_proxy.username
+        if parsed_proxy.password:
+            proxy_cfg["password"] = parsed_proxy.password
+        launch_kwargs["proxy"] = proxy_cfg
+
     async with async_playwright() as p:
         try:
             browser = await p.chromium.launch(
                 channel="chrome",
                 headless=True,
                 args=["--disable-blink-features=AutomationControlled"],
+                **launch_kwargs,
             )
         except Exception:
             browser = await p.chromium.launch(
@@ -454,6 +471,7 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                     "--disable-dev-shm-usage",
                     "--disable-blink-features=AutomationControlled",
                 ],
+                **launch_kwargs,
             )
 
         context = await browser.new_context(
