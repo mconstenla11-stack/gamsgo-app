@@ -104,6 +104,38 @@ def _extract_highlights(text: str) -> List[str]:
     return tags[:5]
 
 
+def _extract_plan_tier(text: str) -> str:
+    """Extract plan tier (Plus, Pro, Ultra, Premium, Extra, Standard, Basic, etc.)."""
+    lower = text.lower()
+    tiers = [
+        ("ultra", "Ultra"),
+        ("max", "Max"),
+        ("pro", "Pro"),
+        ("plus", "Plus"),
+        ("team", "Team"),
+        ("enterprise", "Enterprise"),
+        ("premium", "Premium"),
+        ("extra", "Extra"),
+        ("standard", "Standard"),
+        ("estándar", "Standard"),
+        ("basic", "Basic"),
+        ("básico", "Basic"),
+        ("family", "Family"),
+        ("familiar", "Family"),
+        ("individual", "Individual"),
+        ("vip", "VIP"),
+        ("starter", "Starter"),
+        ("go", "Go"),
+    ]
+    for kw, label in tiers:
+        if re.search(rf"\b{re.escape(kw)}\b", lower):
+            return label
+    parts = [p.strip() for p in text.split("-") if p.strip()]
+    if len(parts) >= 3:
+        return parts[-1][:24]
+    return "Estándar"
+
+
 def _demo_response(service: Dict[str, Any], min_warranty_days: int) -> Dict[str, Any]:
     sid = service["id"]
     if sid == "mubi":
@@ -267,47 +299,34 @@ async def parse_gamsgo_page(
             pos_match = re.search(r"(\d+(?:\.\d+)?%)", card_text)
             positive_rate = pos_match.group(1) if pos_match else None
 
+            sales_match = re.search(r"\(([\d,\.]+)\)", card_text)
+            sales_count = sales_match.group(1) if sales_match else None
+
             is_shared = "compartid" in plan_lower or "shared" in plan_lower
-            is_private = (
-                not is_shared
-                and (
-                    "privad" in plan_lower
-                    or "private" in plan_lower
-                    or "acceso completo" in plan_lower
-                    or "full access" in plan_lower
-                    or "individual" in plan_lower
-                    or "exclusiv" in plan_lower
-                    or "dispositivo" in plan_lower
-                    or "device" in plan_lower
-                    or "key" in plan_lower
-                    or "clave" in plan_lower
-                    or "código" in plan_lower
-                    or "licencia" in plan_lower
-                    or "personal" in plan_lower
-                    or "1 perfil" in plan_lower
-                )
-            )
+            plan_tier = _extract_plan_tier(plan_label + " " + card_text[:150])
 
             offer = {
                 "available": True,
                 "seller_name": seller_name[:40],
                 "rating": rating,
                 "positive_rate": positive_rate,
+                "sales_count": sales_count,
                 "price_usd": price,
                 "currency": _detect_currency(price_text),
                 "warranty_days": warranty_days,
                 "plan_label": plan_label,
+                "plan_tier": plan_tier,
                 "duration_label": duration_label,
                 "duration_months": duration_months,
                 "delivery_time": delivery_time,
                 "highlights": _extract_highlights(card_text),
-                "account_type": "Cuenta Compartida" if is_shared else ("Cuenta Privada" if is_private else "Marketplace"),
+                "account_type": "Cuenta Compartida" if is_shared else "Cuenta Privada",
                 "url": offer_url,
             }
             qualifying_sellers.append(offer)
             if is_shared:
                 shared_sellers.append(offer)
-            elif is_private:
+            else:
                 private_sellers.append(offer)
 
     # 2) Marketplace list (/es/accounts/...) -> .list-content-item
@@ -379,45 +398,34 @@ async def parse_gamsgo_page(
             duration_label, duration_months = _parse_duration_info(row_text + " " + page_lower[:600])
             pos_match = re.search(r"(\d+(?:\.\d+)?%)", row_text)
             positive_rate = pos_match.group(1) if pos_match else None
+            sales_match = re.search(r"\(([\d,\.]+)\)", row_text)
+            sales_count = sales_match.group(1) if sales_match else None
 
             is_shared = "compartid" in combined_lower or "shared" in combined_lower
-            is_private = (
-                not is_shared
-                and (
-                    "privad" in combined_lower
-                    or "private" in combined_lower
-                    or "acceso completo" in combined_lower
-                    or "full access" in combined_lower
-                    or "individual" in combined_lower
-                    or "dispositivo" in combined_lower
-                    or "device" in combined_lower
-                    or "key" in combined_lower
-                    or "clave" in combined_lower
-                    or "licencia" in combined_lower
-                    or "personal" in combined_lower
-                )
-            )
+            plan_tier = _extract_plan_tier(row_text + " " + page_lower[:400])
 
             offer = {
                 "available": True,
                 "seller_name": seller_name[:40],
                 "rating": rating,
                 "positive_rate": positive_rate,
+                "sales_count": sales_count,
                 "price_usd": price,
                 "currency": _detect_currency(price_text),
                 "warranty_days": warranty_days,
                 "plan_label": "Marketplace",
+                "plan_tier": plan_tier,
                 "duration_label": duration_label,
                 "duration_months": duration_months,
                 "delivery_time": "Entrega rápida",
                 "highlights": _extract_highlights(row_text),
-                "account_type": "Cuenta Compartida" if is_shared else ("Cuenta Privada" if is_private else "Marketplace"),
+                "account_type": "Cuenta Compartida" if is_shared else "Cuenta Privada",
                 "url": url,
             }
             qualifying_sellers.append(offer)
             if is_shared:
                 shared_sellers.append(offer)
-            elif is_private:
+            else:
                 private_sellers.append(offer)
 
     qualifying_sellers.sort(key=lambda s: s["price_usd"])
@@ -440,11 +448,16 @@ async def parse_gamsgo_page(
     best_shared = shared_sellers[0] if shared_sellers else None
     is_marketplace_only = "/accounts/" in url or "/marketplace/" in url
 
+    available_plans = sorted(
+        {o["plan_tier"] for o in unique_offers if o.get("plan_tier")}
+    )
+
     return {
         "service_id": service["id"],
         "service_name": service["name"],
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "min_warranty_days": min_warranty_days,
+        "available_plans": available_plans,
         "direct": {
             "available": direct_available,
             "is_marketplace_only": is_marketplace_only,
@@ -539,7 +552,7 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                 if zenrows_key:
                     api_url = (
                         f"https://api.zenrows.com/v1/?apikey={zenrows_key}"
-                        f"&url={quote(target_url, safe='')}&js_render=true&antibot=true&wait=2000"
+                        f"&url={quote(target_url, safe='')}&js_render=true&antibot=true&wait=3000"
                     )
                 else:
                     api_url = (
@@ -566,7 +579,7 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                     if zenrows_key:
                         m_api_url = (
                             f"https://api.zenrows.com/v1/?apikey={zenrows_key}"
-                            f"&url={quote(m_url, safe='')}&js_render=true&antibot=true&wait=2000"
+                            f"&url={quote(m_url, safe='')}&js_render=true&antibot=true&wait=3000"
                         )
                     else:
                         m_api_url = (
@@ -592,7 +605,8 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                             res["rejected_short_warranty_count"] = m_res["rejected_short_warranty_count"]
                     except Exception:
                         pass
-                _CACHE[cache_key] = (time.monotonic(), res)
+                if res.get("direct", {}).get("available") or res.get("best_marketplace"):
+                    _CACHE[cache_key] = (time.monotonic(), res)
                 return res
 
             await page.goto(service["url"], wait_until="domcontentloaded", timeout=30000)
