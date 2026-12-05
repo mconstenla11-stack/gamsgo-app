@@ -1,8 +1,13 @@
 import os
 import re
+import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from playwright.async_api import async_playwright
+
+# Caché en memoria (5 minutos) para respuestas instantáneas al volver a consultar
+_CACHE: Dict[str, tuple[float, Dict[str, Any]]] = {}
+_CACHE_TTL_SECONDS = 300
 
 
 def _parse_price(text: str) -> Optional[float]:
@@ -466,6 +471,11 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
     if os.getenv("DEMO_MODE", "false").lower() == "true":
         return _demo_response(service, min_warranty_days)
 
+    cache_key = f"{service['id']}:{min_warranty_days}"
+    cached = _CACHE.get(cache_key)
+    if cached and (time.monotonic() - cached[0]) < _CACHE_TTL_SECONDS:
+        return cached[1]
+
     proxy_url = os.getenv("PROXY_URL", "").strip()
     launch_kwargs: Dict[str, Any] = {}
     if proxy_url:
@@ -529,7 +539,7 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                 if zenrows_key:
                     api_url = (
                         f"https://api.zenrows.com/v1/?apikey={zenrows_key}"
-                        f"&url={quote(target_url, safe='')}&js_render=true&antibot=true&wait=3500"
+                        f"&url={quote(target_url, safe='')}&js_render=true&antibot=true&wait=2000"
                     )
                 else:
                     api_url = (
@@ -556,7 +566,7 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                     if zenrows_key:
                         m_api_url = (
                             f"https://api.zenrows.com/v1/?apikey={zenrows_key}"
-                            f"&url={quote(m_url, safe='')}&js_render=true&antibot=true&wait=3500"
+                            f"&url={quote(m_url, safe='')}&js_render=true&antibot=true&wait=2000"
                         )
                     else:
                         m_api_url = (
@@ -582,6 +592,7 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                             res["rejected_short_warranty_count"] = m_res["rejected_short_warranty_count"]
                     except Exception:
                         pass
+                _CACHE[cache_key] = (time.monotonic(), res)
                 return res
 
             await page.goto(service["url"], wait_until="domcontentloaded", timeout=30000)
@@ -595,7 +606,9 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                     await link.click(force=True)
                     await page.wait_for_timeout(3000)
 
-            return await parse_gamsgo_page(page, service, min_warranty_days)
+            res = await parse_gamsgo_page(page, service, min_warranty_days)
+            _CACHE[cache_key] = (time.monotonic(), res)
+            return res
         except Exception as exc:
             return {
                 "service_id": service["id"],
