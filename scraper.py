@@ -506,7 +506,7 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
                 if zenrows_key:
                     api_url = (
                         f"https://api.zenrows.com/v1/?apikey={zenrows_key}"
-                        f"&url={quote(target_url, safe='')}&js_render=true&antibot=true"
+                        f"&url={quote(target_url, safe='')}&js_render=true&antibot=true&wait=3500"
                     )
                 else:
                     api_url = (
