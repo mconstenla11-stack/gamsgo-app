@@ -141,8 +141,13 @@ def _demo_response(service: Dict[str, Any], min_warranty_days: int) -> Dict[str,
     }
 
 
-async def parse_gamsgo_page(page, service: Dict[str, Any], min_warranty_days: int) -> Dict[str, Any]:
-    url = page.url
+async def parse_gamsgo_page(
+    page,
+    service: Dict[str, Any],
+    min_warranty_days: int,
+    url_override: Optional[str] = None,
+) -> Dict[str, Any]:
+    url = url_override or page.url
     out_of_stock_markers = ["agotado", "sold out", "no disponible", "out of stock", "sin stock"]
 
     direct_available = False
@@ -489,6 +494,37 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
         page = await context.new_page()
         await page.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
         try:
+            zenrows_key = os.getenv("ZENROWS_API_KEY", "").strip()
+            scraperapi_key = os.getenv("SCRAPERAPI_KEY", "").strip()
+
+            if zenrows_key or scraperapi_key:
+                import asyncio
+                from urllib.parse import quote
+                from urllib.request import urlopen, Request
+
+                target_url = service["url"]
+                if zenrows_key:
+                    api_url = (
+                        f"https://api.zenrows.com/v1/?apikey={zenrows_key}"
+                        f"&url={quote(target_url, safe='')}&js_render=true&antibot=true"
+                    )
+                else:
+                    api_url = (
+                        f"https://api.scraperapi.com/?api_key={scraperapi_key}"
+                        f"&url={quote(target_url, safe='')}&render=true"
+                    )
+
+                def _fetch_html() -> str:
+                    req = Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+                    with urlopen(req, timeout=45) as resp:
+                        return resp.read().decode("utf-8", errors="ignore")
+
+                html = await asyncio.to_thread(_fetch_html)
+                await page.set_content(html, wait_until="domcontentloaded")
+                return await parse_gamsgo_page(
+                    page, service, min_warranty_days, url_override=target_url
+                )
+
             await page.goto(service["url"], wait_until="domcontentloaded", timeout=30000)
             await page.wait_for_timeout(3500)
 
