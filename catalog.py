@@ -1,0 +1,138 @@
+from typing import List, Dict, Any
+
+CATALOG: List[Dict[str, Any]] = [
+    {
+        "id": "streaming",
+        "name": "Streaming (SVOD)",
+        "color": "#E50914",
+        "icon": "movie",
+        "items": [
+            {"id": "netflix", "name": "Netflix", "color": "#B81D24", "search_term": "Netflix", "url": "https://www.gamsgo.com/es/accounts/netflix"},
+            {"id": "disney", "name": "Disney+", "color": "#113CCF", "search_term": "Disney", "url": "https://www.gamsgo.com/es/details/disneyplus"},
+            {"id": "hbo_max", "name": "HBO Max", "color": "#5B21B6", "search_term": "Max", "url": "https://www.gamsgo.com/es/details/max"},
+            {"id": "prime_video", "name": "Prime Video", "color": "#00A8E1", "search_term": "Prime Video", "url": "https://www.gamsgo.com/es/marketplace/prime-video-prime-1-month"},
+            {"id": "crunchyroll", "name": "Crunchyroll", "color": "#F47521", "search_term": "Crunchyroll", "url": "https://www.gamsgo.com/es/details/crunchyrol"},
+            {"id": "paramount", "name": "Paramount+", "color": "#0064FF", "search_term": "Paramount", "url": "https://www.gamsgo.com/es/details/paramountplus"},
+            {"id": "peacock", "name": "Peacock TV", "color": "#1E293B", "search_term": "Peacock", "url": "https://www.gamsgo.com/es/details/peacock_tv"},
+            {"id": "dazn", "name": "DAZN Sports", "color": "#0F172A", "search_term": "DZN", "url": "https://www.gamsgo.com/es/marketplace/dazn-germany-unlimited-3-months"},
+            {"id": "f1_tv", "name": "F1 TV", "color": "#E10600", "search_term": "F1 TV", "url": "https://www.gamsgo.com/es/details/f1_tv"},
+            {"id": "mubi", "name": "MUBI", "color": "#1D4ED8", "search_term": "MUBI", "url": "https://www.gamsgo.com/es/marketplace/mubi-go-1-month"},
+            {"id": "viki", "name": "Viki Rakuten", "color": "#0EA5E9", "search_term": "Viki", "url": "https://www.gamsgo.com/es/marketplace/viki-plus-1-month"},
+            {"id": "vix", "name": "ViX", "color": "#F97316", "search_term": "ViX", "url": "https://www.gamsgo.com/es/details/vix"},
+            {"id": "fox_one", "name": "FOX One", "color": "#0284C7", "search_term": "FOX", "url": "https://www.gamsgo.com/es/details/fox-one"},
+        ],
+    },
+    {
+        "id": "ai",
+        "name": "Inteligencia Artificial",
+        "color": "#10A37F",
+        "icon": "smart_toy",
+        "items": [
+            {"id": "chatgpt", "name": "ChatGPT Plus", "color": "#0D8A6A", "search_term": "ChatGPT", "url": "https://www.gamsgo.com/es/details/chatgpt"},
+            {"id": "gemini", "name": "Google Gemini", "color": "#2563EB", "search_term": "Gemini", "url": "https://www.gamsgo.com/es/details/gemini"},
+            {"id": "gemini_recharge", "name": "Gemini Recharge", "color": "#1D4ED8", "search_term": "Gemini", "url": "https://www.gamsgo.com/es/details/gemini-recharge"},
+            {"id": "chatgpt_recharge", "name": "ChatGPT Recharge", "color": "#059669", "search_term": "ChatGPT", "url": "https://www.gamsgo.com/es/details/chatgpt-recharge"},
+            {"id": "claude", "name": "Claude", "color": "#D97706", "search_term": "Claude", "url": "https://www.gamsgo.com/es/accounts/claude"},
+            {"id": "claude_api", "name": "Claude AI API", "color": "#B45309", "search_term": "Claude", "url": "https://www.gamsgo.com/es/marketplace/claude-ai-api-claude-50-dollars"},
+            {"id": "grok", "name": "SuperGrok", "color": "#334155", "search_term": "Grok", "url": "https://www.gamsgo.com/es/details/grok"},
+            {"id": "midjourney", "name": "Midjourney", "color": "#4F46E5", "search_term": "Midjourney", "url": "https://www.gamsgo.com/es/details/midjourney_official"},
+            {"id": "cursor", "name": "Cursor Pro", "color": "#1E293B", "search_term": "Cursor", "url": "https://www.gamsgo.com/es/marketplace/cursor-pro-1-month"},
+            {"id": "perplexity", "name": "Perplexity AI", "color": "#0891B2", "search_term": "Perplexity", "url": "https://www.gamsgo.com/es/details/perplexity_ai"},
+            {"id": "suno", "name": "Suno AI", "color": "#7C3AED", "search_term": "Suno", "url": "https://www.gamsgo.com/es/details/suno"},
+            {"id": "elevenlabs", "name": "ElevenLabs", "color": "#374151", "search_term": "ElevenLabs", "url": "https://www.gamsgo.com/es/details/elevenlabs"},
+            {"id": "kling_ai", "name": "Kling AI", "color": "#0F766E", "search_term": "Kling", "url": "https://www.gamsgo.com/es/details/kling-ai"},
+            {"id": "runway", "name": "Runway", "color": "#4338CA", "search_term": "Runway", "url": "https://www.gamsgo.com/es/details/runway-accounts"},
+            {"id": "github_copilot", "name": "GitHub Copilot", "color": "#1F2937", "search_term": "GitHub Copilot", "url": "https://www.gamsgo.com/es/marketplace/github-copilot-accounts-pro-1-year"},
+            {"id": "windows_copilot", "name": "Windows Copilot", "color": "#0284C7", "search_term": "Windows Copilot", "url": "https://www.gamsgo.com/es/marketplace/windows-copilot-accounts-pro-1-month"},
+            {"id": "poe", "name": "Poe AI", "color": "#6D28D9", "search_term": "Poe", "url": "https://www.gamsgo.com/es/details/poe"},
+            {"id": "heygen", "name": "HeyGen", "color": "#7C3AED", "search_term": "HeyGen", "url": "https://www.gamsgo.com/es/marketplace/heygen-creator-1-month"},
+        ],
+    },
+    {
+        "id": "music",
+        "name": "Música",
+        "color": "#1DB954",
+        "icon": "music_note",
+        "items": [
+            {"id": "spotify", "name": "Spotify", "color": "#169C46", "search_term": "Spotify", "url": "https://www.gamsgo.com/es/details/spotify"},
+            {"id": "youtube_premium", "name": "YouTube", "color": "#CC0000", "search_term": "YouTube", "url": "https://www.gamsgo.com/es/accounts"},
+            {"id": "apple_one", "name": "Apple One / Music", "color": "#374151", "search_term": "Apple", "url": "https://www.gamsgo.com/es/accounts/apple-one"},
+            {"id": "tidal", "name": "Tidal", "color": "#0F172A", "search_term": "Tidal", "url": "https://www.gamsgo.com/es/details/tidal"},
+            {"id": "deezer", "name": "Deezer Family", "color": "#9333EA", "search_term": "Deezr", "url": "https://www.gamsgo.com/es/details/deezr"},
+            {"id": "qobuz", "name": "Qobuz", "color": "#1E40AF", "search_term": "Qobuz", "url": "https://www.gamsgo.com/es/details/qobuz"},
+            {"id": "soundcloud", "name": "SoundCloud", "color": "#EA580C", "search_term": "SoundCloud", "url": "https://www.gamsgo.com/es/details/soundcloud"},
+        ],
+    },
+    {
+        "id": "software",
+        "name": "Software y Diseño",
+        "color": "#00C4CC",
+        "icon": "design_services",
+        "items": [
+            {"id": "canva", "name": "Canva Pro", "color": "#0099A8", "search_term": "Canva", "url": "https://www.gamsgo.com/es/details/cannva"},
+            {"id": "office", "name": "Microsoft Office", "color": "#D83B01", "search_term": "Office", "url": "https://www.gamsgo.com/es/marketplace/microsoft-office-lifetime-mac-code-microsoft-365-enterprise-account-attribute-6130"},
+            {"id": "adobe", "name": "Adobe CC", "color": "#FF0000", "search_term": "Adobe", "url": "https://www.gamsgo.com/es/details/adobe1"},
+            {"id": "figma", "name": "Figma", "color": "#A259FF", "search_term": "Figma", "url": "https://www.gamsgo.com/es/marketplace/figma-pro-1-month"},
+            {"id": "capcut", "name": "CapCut Pro", "color": "#18181B", "search_term": "CapCut", "url": "https://www.gamsgo.com/es/details/capcut"},
+            {"id": "notion", "name": "Notion", "color": "#334155", "search_term": "Notion", "url": "https://www.gamsgo.com/es/details/notion"},
+            {"id": "grammarly", "name": "Grammarly", "color": "#15803D", "search_term": "Grammarly", "url": "https://www.gamsgo.com/es/details/grammarly"},
+            {"id": "duolingo", "name": "Duolingo", "color": "#58CC02", "search_term": "Duolingo", "url": "https://www.gamsgo.com/es/details/duolingo"},
+            {"id": "filmora", "name": "Filmora", "color": "#0D9488", "search_term": "Filmora", "url": "https://www.gamsgo.com/es/details/filmora"},
+            {"id": "envato", "name": "Envato Elements", "color": "#65A30D", "search_term": "Envato", "url": "https://www.gamsgo.com/es/details/envato-elements"},
+            {"id": "tradingview", "name": "TradingView", "color": "#2962FF", "search_term": "Tradingview", "url": "https://www.gamsgo.com/es/accounts/tradingview"},
+            {"id": "windows11", "name": "Windows 11 Pro", "color": "#0284C7", "search_term": "Windows 11", "url": "https://www.gamsgo.com/es/accounts/windows-11-pro-key"},
+            {"id": "windows10", "name": "Windows 10 Pro", "color": "#0369A1", "search_term": "Windows 10", "url": "https://www.gamsgo.com/es/accounts/windows-10-product-key"},
+        ],
+    },
+    {
+        "id": "vpn",
+        "name": "VPN y Seguridad",
+        "color": "#6D28D9",
+        "icon": "shield",
+        "items": [
+            {"id": "expressvpn", "name": "ExpressVPN", "color": "#DA3940", "search_term": "ExpressVPN", "url": "https://www.gamsgo.com/es/marketplace/expressvpn-advanced-1-month"},
+            {"id": "protonvpn", "name": "Proton VPN", "color": "#5B21B6", "search_term": "Proton VPN", "url": "https://www.gamsgo.com/es/accounts/proton-vpn-accounts"},
+            {"id": "nvpn", "name": "N-VPN", "color": "#2563EB", "search_term": "N-VPN", "url": "https://www.gamsgo.com/es/details/n-vpn"},
+        ],
+    },
+    {
+        "id": "gaming",
+        "name": "Gaming y Social",
+        "color": "#5865F2",
+        "icon": "sports_esports",
+        "items": [
+            {"id": "discord_nitro", "name": "Discord Nitro", "color": "#4752C4", "search_term": "Discord", "url": "https://www.gamsgo.com/es/accounts/discord2"},
+            {"id": "telegram", "name": "Telegram Premium", "color": "#0088CC", "search_term": "Telegram", "url": "https://www.gamsgo.com/es/accounts/telegram"},
+            {"id": "linkedin", "name": "LinkedIn Premium", "color": "#0A66C2", "search_term": "LinkedIn", "url": "https://www.gamsgo.com/es/accounts/linkedin"},
+            {"id": "roblox_topup", "name": "Roblox Recargas", "color": "#1E293B", "search_term": "Roblox", "url": "https://www.gamsgo.com/es/top-up/roblox"},
+            {"id": "free_fire", "name": "Free Fire Recargas", "color": "#EA580C", "search_term": "Free Fire", "url": "https://www.gamsgo.com/es/top-up/free-fire-top-up"},
+            {"id": "fortnite_vbucks", "name": "Fortnite V-Bucks", "color": "#2563EB", "search_term": "Fortnite", "url": "https://www.gamsgo.com/es/top-up/fortnite"},
+            {"id": "valorant_pts", "name": "Valorant Puntos", "color": "#E11D48", "search_term": "Valorant", "url": "https://www.gamsgo.com/es/top-up/valorant"},
+            {"id": "pubg_uc", "name": "PUBG Mobile UC", "color": "#CA8A04", "search_term": "PUBG", "url": "https://www.gamsgo.com/es/top-up/pubg"},
+        ],
+    },
+    {
+        "id": "gift_cards",
+        "name": "Tarjetas de Regalo",
+        "color": "#F59E0B",
+        "icon": "card_giftcard",
+        "items": [
+            {"id": "apple_gc", "name": "Apple Gift Card", "color": "#374151", "search_term": "Apple", "url": "https://www.gamsgo.com/es/gift-cards/apple-gift-cards"},
+            {"id": "psn_gc", "name": "PlayStation PSN", "color": "#003791", "search_term": "PlayStation", "url": "https://www.gamsgo.com/es/gift-cards/psn-gift-cards"},
+            {"id": "xbox_gc", "name": "Xbox Gift Card", "color": "#107C10", "search_term": "Xbox", "url": "https://www.gamsgo.com/es/gift-cards/xbox-gift-cards"},
+            {"id": "nintendo_gc", "name": "Nintendo eShop", "color": "#E60012", "search_term": "Nintendo", "url": "https://www.gamsgo.com/es/gift-cards/nintendo-gift-cards"},
+            {"id": "google_play_gc", "name": "Google Play", "color": "#0F9D58", "search_term": "Google Play", "url": "https://www.gamsgo.com/es/gift-cards/google-play-gift-cards"},
+            {"id": "roblox_gc", "name": "Roblox Gift Card", "color": "#334155", "search_term": "Roblox", "url": "https://www.gamsgo.com/es/gift-cards/roblox-gift-cards"},
+            {"id": "razer_gold_gc", "name": "Razer Gold", "color": "#16A34A", "search_term": "Razer Gold", "url": "https://www.gamsgo.com/es/gift-cards/razer-gold-gift-cards"},
+            {"id": "valorant_gc", "name": "Valorant Gift Card", "color": "#DC2626", "search_term": "Valorant", "url": "https://www.gamsgo.com/es/gift-cards/valorant-gift-cards"},
+        ],
+    },
+]
+
+
+def find_service(service_id: str) -> Dict[str, Any] | None:
+    for category in CATALOG:
+        for item in category["items"]:
+            if item["id"] == service_id:
+                return {**item, "category_name": category["name"]}
+    return None
