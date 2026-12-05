@@ -2,6 +2,7 @@ import os
 import re
 import time
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional
 from playwright.async_api import async_playwright
 
@@ -480,6 +481,230 @@ async def parse_gamsgo_page(
     }
 
 
+def parse_gamsgo_html_fast(
+    html: str,
+    service: Dict[str, Any],
+    min_warranty_days: int,
+    url: str,
+) -> Dict[str, Any]:
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    out_of_stock_markers = ["agotado", "sold out", "no disponible", "out of stock", "sin stock"]
+
+    direct_available = False
+    direct_price: Optional[float] = None
+    direct_currency = "USD"
+    direct_plan_label = "GamsGo Direct"
+    direct_duration_label = "Mensual (1 mes)"
+    direct_available_durations: List[str] = []
+
+    body_text = soup.get_text(" ", strip=True)
+    body_head = body_text[:3000]
+    if "/details/" in url or "/gift-cards/" in url or "/top-up/" in url:
+        for dur_pat in [r"1\s*mes", r"3\s*meses", r"6\s*meses", r"12\s*meses", r"1\s*año"]:
+            m = re.search(dur_pat, body_head, re.IGNORECASE)
+            if m:
+                lbl, _ = _parse_duration_info(m.group(0))
+                if lbl not in direct_available_durations:
+                    direct_available_durations.append(lbl)
+
+        for selector in [".average-price", ".total-price", ".price-container .price", ".ui-price"]:
+            el = soup.select_one(selector)
+            if el:
+                txt = el.get_text(" ", strip=True)
+                parsed = _parse_price(txt)
+                if parsed and parsed > 0:
+                    direct_price = parsed
+                    direct_currency = _detect_currency(txt)
+                    direct_available = True
+                    if "/month" in txt.lower() or "/ mes" in txt.lower():
+                        direct_plan_label = "Suscripción mensual"
+                        direct_duration_label = "Mensual (1 mes)"
+                    elif "/gift-cards/" in url:
+                        direct_plan_label = "Tarjeta de regalo"
+                        direct_duration_label = "Pago único"
+                    elif "/top-up/" in url:
+                        direct_plan_label = "Recarga directa"
+                        direct_duration_label = "Pago único"
+                    elif direct_available_durations:
+                        direct_duration_label = direct_available_durations[0]
+                    break
+
+    qualifying_sellers: List[Dict[str, Any]] = []
+    private_sellers: List[Dict[str, Any]] = []
+    shared_sellers: List[Dict[str, Any]] = []
+    rejected_count = 0
+
+    cards = soup.select(".list-content-item")
+    for i, card in enumerate(cards[:50]):
+        card_text = card.get_text(" ", strip=True)
+        if any(m in card_text.lower() for m in out_of_stock_markers):
+            continue
+
+        w_el = card.select_one(".warranty-period-btn")
+        warranty_days = _parse_warranty_days(w_el.get_text(" ", strip=True) if w_el else card_text)
+
+        p_el = card.select_one(".sku-price .ui-price")
+        price_text = p_el.get_text(" ", strip=True) if p_el else card_text
+        price = _parse_price(price_text)
+        if price is None:
+            continue
+        if warranty_days < min_warranty_days:
+            rejected_count += 1
+            continue
+
+        href = card.get("href")
+        if not href:
+            a_el = card.select_one("a[href]")
+            href = a_el.get("href") if a_el else None
+        offer_url = f"https://www.gamsgo.com{href}" if isinstance(href, str) and href.startswith("/") else (href or url)
+
+        s_el = card.select_one(".sku-seller-name")
+        seller_name = s_el.get_text(" ", strip=True) if s_el else f"Vendedor #{i+1}"
+
+        r_el = card.select_one(".appraisal-rate")
+        rating = None
+        if r_el:
+            try:
+                rating = float(r_el.get_text(" ", strip=True).split()[0])
+            except ValueError:
+                rating = None
+
+        plan_el = card.select_one(".sku-type")
+        plan_label = plan_el.get_text(" ", strip=True) if plan_el else "1 mes"
+        plan_lower = (plan_label + " " + card_text[:200]).lower()
+        duration_label, duration_months = _parse_duration_info(plan_label + " " + card_text[:180])
+
+        t_el = card.select_one(".sku-time")
+        delivery_time = "Instante"
+        if t_el:
+            t_raw = t_el.get_text(" ", strip=True).split()[0]
+            if t_raw and "día" not in t_raw.lower():
+                delivery_time = t_raw
+
+        pos_match = re.search(r"(\d+(?:\.\d+)?%)", card_text)
+        sales_match = re.search(r"\(([\d,\.]+)\)", card_text)
+        is_shared = "compartid" in plan_lower or "shared" in plan_lower
+        offer = {
+            "available": True,
+            "seller_name": seller_name[:40],
+            "rating": rating,
+            "positive_rate": pos_match.group(1) if pos_match else None,
+            "sales_count": sales_match.group(1) if sales_match else None,
+            "price_usd": price,
+            "currency": _detect_currency(price_text),
+            "warranty_days": warranty_days,
+            "plan_label": plan_label,
+            "plan_tier": _extract_plan_tier(plan_label + " " + card_text[:150]),
+            "duration_label": duration_label,
+            "duration_months": duration_months,
+            "delivery_time": delivery_time,
+            "highlights": _extract_highlights(card_text),
+            "account_type": "Cuenta Compartida" if is_shared else "Cuenta Privada",
+            "url": offer_url,
+        }
+        qualifying_sellers.append(offer)
+        (shared_sellers if is_shared else private_sellers).append(offer)
+
+    if not cards:
+        info_rows = soup.select(".info-area")
+        page_lower = body_head.lower()
+        for i, row in enumerate(info_rows[:40]):
+            row_text = row.get_text("\n", strip=True)
+            if any(m in row_text.lower() for m in out_of_stock_markers):
+                continue
+            warranty_days = _parse_warranty_days(row_text)
+            p_el = row.select_one(".ui-price")
+            price_text = p_el.get_text(" ", strip=True) if p_el else row_text
+            price = _parse_price(price_text)
+            if price is None:
+                continue
+            if warranty_days < min_warranty_days:
+                rejected_count += 1
+                continue
+            lines = [l.strip() for l in row_text.splitlines() if l.strip()]
+            seller_name = lines[0] if lines else f"Vendedor #{i+1}"
+            r_el = row.select_one(".appraisal-rate")
+            rating = None
+            if r_el:
+                try:
+                    rating = float(r_el.get_text(" ", strip=True).split()[0])
+                except ValueError:
+                    rating = None
+            combined_lower = (row_text + " " + page_lower).lower()
+            duration_label, duration_months = _parse_duration_info(row_text + " " + page_lower[:600])
+            pos_match = re.search(r"(\d+(?:\.\d+)?%)", row_text)
+            sales_match = re.search(r"\(([\d,\.]+)\)", row_text)
+            is_shared = "compartid" in combined_lower or "shared" in combined_lower
+            offer = {
+                "available": True,
+                "seller_name": seller_name[:40],
+                "rating": rating,
+                "positive_rate": pos_match.group(1) if pos_match else None,
+                "sales_count": sales_match.group(1) if sales_match else None,
+                "price_usd": price,
+                "currency": _detect_currency(price_text),
+                "warranty_days": warranty_days,
+                "plan_label": "Marketplace",
+                "plan_tier": _extract_plan_tier(row_text + " " + page_lower[:400]),
+                "duration_label": duration_label,
+                "duration_months": duration_months,
+                "delivery_time": "Entrega rápida",
+                "highlights": _extract_highlights(row_text),
+                "account_type": "Cuenta Compartida" if is_shared else "Cuenta Privada",
+                "url": url,
+            }
+            qualifying_sellers.append(offer)
+            (shared_sellers if is_shared else private_sellers).append(offer)
+
+    qualifying_sellers.sort(key=lambda s: s["price_usd"])
+    private_sellers.sort(key=lambda s: s["price_usd"])
+    shared_sellers.sort(key=lambda s: s["price_usd"])
+    seen_keys = set()
+    unique_offers: List[Dict[str, Any]] = []
+    for off in qualifying_sellers:
+        k = (off["seller_name"], off["price_usd"], off["account_type"], off["duration_label"])
+        if k not in seen_keys:
+            seen_keys.add(k)
+            unique_offers.append(off)
+
+    best_marketplace = unique_offers[0] if unique_offers else None
+    best_private = private_sellers[0] if private_sellers else (
+        best_marketplace if best_marketplace and best_marketplace.get("account_type") != "Cuenta Compartida" else None
+    )
+    best_shared = shared_sellers[0] if shared_sellers else None
+    is_marketplace_only = "/accounts/" in url or "/marketplace/" in url
+    available_plans = sorted({o["plan_tier"] for o in unique_offers if o.get("plan_tier")})
+
+    return {
+        "service_id": service["id"],
+        "service_name": service["name"],
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "min_warranty_days": min_warranty_days,
+        "available_plans": available_plans,
+        "direct": {
+            "available": direct_available,
+            "is_marketplace_only": is_marketplace_only,
+            "price_usd": direct_price if direct_available else None,
+            "currency": direct_currency,
+            "status_text": "Solo Marketplace" if (is_marketplace_only and not direct_available) else ("Disponible" if direct_available else "No disponible"),
+            "plan_label": direct_plan_label,
+            "duration_label": direct_duration_label,
+            "available_durations": direct_available_durations,
+            "url": url,
+        },
+        "best_marketplace": best_marketplace,
+        "best_private": best_private,
+        "best_shared": best_shared,
+        "all_offers": unique_offers[:25],
+        "marketplace_status": "Disponible" if best_marketplace else f"No disponible (sin garantía >= {min_warranty_days} días)",
+        "rejected_short_warranty_count": rejected_count,
+        "source_url": url,
+        "demo_mode": False,
+    }
+
+
 async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: int = 30) -> Dict[str, Any]:
     if os.getenv("DEMO_MODE", "false").lower() == "true":
         return _demo_response(service, min_warranty_days)
@@ -488,6 +713,55 @@ async def check_service_on_demand(service: Dict[str, Any], min_warranty_days: in
     cached = _CACHE.get(cache_key)
     if cached and (time.monotonic() - cached[0]) < _CACHE_TTL_SECONDS:
         return cached[1]
+
+    zenrows_key = os.getenv("ZENROWS_API_KEY", "").strip()
+    scraperapi_key = os.getenv("SCRAPERAPI_KEY", "").strip()
+    if zenrows_key or scraperapi_key:
+        import asyncio
+        from urllib.parse import quote
+        from urllib.request import urlopen, Request
+
+        target_url = service["url"]
+        def _build_api(u: str) -> str:
+            if zenrows_key:
+                return f"https://api.zenrows.com/v1/?apikey={zenrows_key}&url={quote(u, safe='')}&js_render=true&antibot=true&wait=2500"
+            return f"https://api.scraperapi.com/?api_key={scraperapi_key}&url={quote(u, safe='')}&render=true"
+
+        def _fetch(u: str) -> str:
+            req = Request(_build_api(u), headers={"User-Agent": "Mozilla/5.0"})
+            with urlopen(req, timeout=45) as resp:
+                return resp.read().decode("utf-8", errors="ignore")
+
+        try:
+            html = await asyncio.to_thread(_fetch, target_url)
+            res = parse_gamsgo_html_fast(html, service, min_warranty_days, target_url)
+            m_url = service.get("marketplace_url") or (target_url.replace("/details/", "/accounts/") if "/details/" in target_url else None)
+            if m_url and not res.get("all_offers"):
+                try:
+                    m_html = await asyncio.to_thread(_fetch, m_url)
+                    m_res = parse_gamsgo_html_fast(m_html, service, min_warranty_days, m_url)
+                    if m_res.get("all_offers"):
+                        for k in ("best_marketplace", "best_private", "best_shared", "all_offers", "marketplace_status", "rejected_short_warranty_count", "available_plans"):
+                            res[k] = m_res[k]
+                except Exception:
+                    pass
+            if res.get("direct", {}).get("available") or res.get("best_marketplace"):
+                _CACHE[cache_key] = (time.monotonic(), res)
+            return res
+        except Exception as exc:
+            return {
+                "service_id": service["id"],
+                "service_name": service["name"],
+                "checked_at": datetime.now(timezone.utc).isoformat(),
+                "min_warranty_days": min_warranty_days,
+                "direct": {"available": False, "price_usd": None, "status_text": "No disponible", "plan_label": ""},
+                "best_marketplace": None,
+                "marketplace_status": "No disponible",
+                "rejected_short_warranty_count": 0,
+                "error": str(exc),
+                "source_url": target_url,
+                "demo_mode": False,
+            }
 
     proxy_url = os.getenv("PROXY_URL", "").strip()
     launch_kwargs: Dict[str, Any] = {}
